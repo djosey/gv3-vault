@@ -109,6 +109,11 @@ contract VaultFactory is Ownable, IVaultFactory {
         uint256 indexed vaultId
     );
 
+    event VaultUnwindBegun(
+        address indexed vaultAddress,
+        uint256 indexed vaultId
+    );
+
     // Global GV3 stack wired into integrated vault creates; optional at factory deploy.
     IEpochController public epochController;
     IRewardsPool public rewardsPool;
@@ -861,9 +866,19 @@ contract VaultFactory is Ownable, IVaultFactory {
      * @dev Only owner (governance) can remove vaults. Deposits remain withdrawable.
      * @param vaultAddress Address of the vault to remove
      */
-    function removeVault(address vaultAddress) external onlyOwner {
+    function beginVaultUnwind(address vaultAddress) external onlyOwner {
         uint256 vaultId = _getVaultIdOrRevert(vaultAddress);
         if (vaultStatus[vaultAddress] != IVaultFactory.VaultStatus.Approved) revert VaultNotApproved();
+        vaultStatus[vaultAddress] = IVaultFactory.VaultStatus.Unwinding;
+        emit VaultUnwindBegun(vaultAddress, vaultId);
+    }
+
+    function removeVault(address vaultAddress) external onlyOwner {
+        uint256 vaultId = _getVaultIdOrRevert(vaultAddress);
+        IVaultFactory.VaultStatus status = vaultStatus[vaultAddress];
+        if (status != IVaultFactory.VaultStatus.Approved && status != IVaultFactory.VaultStatus.Unwinding) {
+            revert VaultNotApproved();
+        }
 
         bool custodyVault = address(Vault(vaultAddress).epochController()) == address(0);
         if (!custodyVault) {

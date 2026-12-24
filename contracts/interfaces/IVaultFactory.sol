@@ -9,8 +9,12 @@ interface IVaultFactory {
     enum VaultStatus {
         Pending,
         Approved,
-        Removed
+        Removed,
+        Unwinding
     }
+
+    /// @notice Governance-marked wind-down before factory removal (blocks new deposits).
+    function beginVaultUnwind(address vault) external;
 
     function vaultStatus(address vault) external view returns (VaultStatus);
 

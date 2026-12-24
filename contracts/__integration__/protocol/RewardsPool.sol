@@ -80,6 +80,7 @@ contract RewardsPool is Ownable, ReentrancyGuard, IRewardsPool {
     event AutoBaseYieldPotSeeded(uint256 indexed epochId, uint256 amount);
     event AutoBaseYieldSeedSkipped(uint256 indexed epochId, string reason);
     event BaseYieldUnderfunded(uint256 indexed epochId, uint256 pot, uint256 balance);
+    event BaseYieldCommitmentForfeited(uint256 indexed epochId, uint256 forfeitedAmount);
     
     constructor(address _rewardToken, address _epochController) Ownable() {
         require(_rewardToken != address(0), "RewardsPool: invalid token");
@@ -116,7 +117,21 @@ contract RewardsPool is Ownable, ReentrancyGuard, IRewardsPool {
         if (oldPot == 0) {
             emit ProportionalDistributionEnabled(epochId, newPot);
         }
+        require(
+            rewardToken.balanceOf(address(this)) >= newPot,
+            "RewardsPool: fund-to-commit"
+        );
         emit BaseYieldPotIncreased(epochId, delta, newPot);
+    }
+
+    /// @notice Ops forfeiture at stack retire — clears unfunded / unwanted push commitment (pull epochs unaffected).
+    function forfeitBaseYieldCommitment(uint256 epochId) external onlyOwner {
+        _requireBaseYieldPotEligible(epochId);
+        require(proportionalDistributionEnabled[epochId], "RewardsPool: no commitment");
+        uint256 forfeited = proportionalRewardPot[epochId];
+        proportionalRewardPot[epochId] = 0;
+        proportionalDistributionEnabled[epochId] = false;
+        emit BaseYieldCommitmentForfeited(epochId, forfeited);
     }
 
     function increaseDefaultBaseYieldPot(uint256 delta) external onlyOwner {

@@ -93,4 +93,6 @@ contract MockCustodyFactory is IVaultFactory {
     function effectiveMaxManagementManagerBps() external pure override returns (uint16) {
         return 10000;
     }
+
+    function beginVaultUnwind(address) external pure override {}
 }
