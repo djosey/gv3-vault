@@ -2,7 +2,7 @@
 
 MIT-licensed beacon ERC-4626 vault: custody-first deploy, receipt-checked rewards, optional GV3 epoch integration.
 
-**Export baseline:** monorepo commit `5c7f92ef77bb1a13e05bf31989844ed3d6d80248` (see `EXPORT_FROM.md`).
+**Export baseline:** monorepo commit `68d01b44ecedf27118e22a706aeb0d96041cddde` (see `EXPORT_FROM.md`).
 
 ## Audit scope
 
