@@ -47,6 +47,15 @@ contract RewardsPool is Ownable, ReentrancyGuard, IRewardsPool {
     uint256 public defaultBaseYieldPot;
     /// @notice When true, epoch start auto-seeds proportionalRewardPot[newEpochId] from defaultBaseYieldPot if unset.
     bool public autoBaseYieldScheduleEnabled;
+
+    /// @notice Governance caps (0 = disabled). Applied on `increaseBaseYieldPot`.
+    uint256 public maxBaseYieldIncreasePerTx;
+    uint256 public maxProportionalRewardPotPerEpoch;
+    /// @notice Auto-forfeit push commitment after this many `BaseYieldUnderfunded` strikes (0 = disabled).
+    uint256 public baseYieldUnderfundStrikeLimit;
+    mapping(uint256 => uint256) public baseYieldUnderfundStrikes;
+
+    event BaseYieldGovernanceCapsUpdated(uint256 maxIncreasePerTx, uint256 maxPotPerEpoch, uint256 underfundStrikeLimit);
     
     // T2/T5: Track if distribution has been completed for an epoch
     mapping(uint256 => bool) public distributionCompleted; // epochId => completed
@@ -112,6 +121,12 @@ contract RewardsPool is Ownable, ReentrancyGuard, IRewardsPool {
         _requireBaseYieldPotEligible(epochId);
         uint256 oldPot = proportionalRewardPot[epochId];
         uint256 newPot = oldPot + delta;
+        if (maxBaseYieldIncreasePerTx > 0) {
+            require(delta <= maxBaseYieldIncreasePerTx, "RewardsPool: increase exceeds per-tx cap");
+        }
+        if (maxProportionalRewardPotPerEpoch > 0) {
+            require(newPot <= maxProportionalRewardPotPerEpoch, "RewardsPool: pot exceeds per-epoch cap");
+        }
         proportionalDistributionEnabled[epochId] = true;
         proportionalRewardPot[epochId] = newPot;
         if (oldPot == 0) {
@@ -124,14 +139,32 @@ contract RewardsPool is Ownable, ReentrancyGuard, IRewardsPool {
         emit BaseYieldPotIncreased(epochId, delta, newPot);
     }
 
-    /// @notice Ops forfeiture at stack retire — clears unfunded / unwanted push commitment (pull epochs unaffected).
-    function forfeitBaseYieldCommitment(uint256 epochId) external onlyOwner {
-        _requireBaseYieldPotEligible(epochId);
-        require(proportionalDistributionEnabled[epochId], "RewardsPool: no commitment");
+    function setBaseYieldGovernanceCaps(
+        uint256 maxIncreasePerTx,
+        uint256 maxPotPerEpoch,
+        uint256 underfundStrikeLimit
+    ) external onlyOwner {
+        maxBaseYieldIncreasePerTx = maxIncreasePerTx;
+        maxProportionalRewardPotPerEpoch = maxPotPerEpoch;
+        baseYieldUnderfundStrikeLimit = underfundStrikeLimit;
+        emit BaseYieldGovernanceCapsUpdated(maxIncreasePerTx, maxPotPerEpoch, underfundStrikeLimit);
+    }
+
+    function _forfeitBaseYieldCommitmentInternal(uint256 epochId) internal {
+        if (!proportionalDistributionEnabled[epochId]) {
+            return;
+        }
         uint256 forfeited = proportionalRewardPot[epochId];
         proportionalRewardPot[epochId] = 0;
         proportionalDistributionEnabled[epochId] = false;
         emit BaseYieldCommitmentForfeited(epochId, forfeited);
+    }
+
+    /// @notice Ops forfeiture at stack retire — clears unfunded / unwanted push commitment (pull epochs unaffected).
+    function forfeitBaseYieldCommitment(uint256 epochId) external onlyOwner {
+        _requireBaseYieldPotEligible(epochId);
+        require(proportionalDistributionEnabled[epochId], "RewardsPool: no commitment");
+        _forfeitBaseYieldCommitmentInternal(epochId);
     }
 
     function increaseDefaultBaseYieldPot(uint256 delta) external onlyOwner {
@@ -450,6 +483,10 @@ contract RewardsPool is Ownable, ReentrancyGuard, IRewardsPool {
         uint256 bal = rewardToken.balanceOf(address(this));
         if (bal < totalPot) {
             emit BaseYieldUnderfunded(previousEpochId, totalPot, bal);
+            uint256 strikes = ++baseYieldUnderfundStrikes[previousEpochId];
+            if (baseYieldUnderfundStrikeLimit > 0 && strikes >= baseYieldUnderfundStrikeLimit) {
+                _forfeitBaseYieldCommitmentInternal(previousEpochId);
+            }
             return; // Not enough balance, skip auto-distribution
         }
         
