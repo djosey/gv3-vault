@@ -15,6 +15,7 @@ import "./interfaces/IVaultFactory.sol";
 import "./interfaces/IVaultSleeveRouter.sol";
 import "./interfaces/IEpochController.sol";
 import "./interfaces/IRewardsPool.sol";
+import "./libraries/VaultFactoryRegistryOps.sol";
 
 interface IUniverseRegistry {
     struct UniverseEntry {
@@ -821,29 +822,11 @@ contract VaultFactory is Ownable, IVaultFactory {
     }
 
     function _registerVaultOnAllForeignStacks(address vaultAddress) internal {
-        IUniverseRegistry reg = universeRegistry;
-        if (address(reg) == address(0)) return;
-
-        uint256 n = reg.universeCount();
-        for (uint256 i = 0; i < n; i++) {
-            IUniverseRegistry.UniverseEntry memory entry = reg.getUniverse(i);
-            if (!entry.enabled) continue;
-            if (entry.vaultFactory == address(this)) continue;
-            IVaultFactoryPeer(entry.vaultFactory).registerExternalVault(vaultAddress);
-        }
+        VaultFactoryRegistryOps.syncForeignStacks(address(universeRegistry), address(this), vaultAddress, true);
     }
 
     function _deregisterVaultOnAllForeignStacks(address vaultAddress) internal {
-        IUniverseRegistry reg = universeRegistry;
-        if (address(reg) == address(0)) return;
-
-        uint256 n = reg.universeCount();
-        for (uint256 i = 0; i < n; i++) {
-            IUniverseRegistry.UniverseEntry memory entry = reg.getUniverse(i);
-            if (!entry.enabled) continue;
-            if (entry.vaultFactory == address(this)) continue;
-            IVaultFactoryPeer(entry.vaultFactory).deregisterExternalVault(vaultAddress);
-        }
+        VaultFactoryRegistryOps.syncForeignStacks(address(universeRegistry), address(this), vaultAddress, false);
     }
 
     function _approveVault(address vaultAddress) internal {

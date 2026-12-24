@@ -3,6 +3,7 @@ import pkg from "hardhat";
 import {
   deployCustodyVaultFactoryWithBeacon,
   deployVaultBeaconStack,
+  getLinkedVaultFactoryFactory,
 } from "../scripts/lib/deployVaultBeacon.ts";
 import { defaultVaultParams, wireFactoryFeeDefaults } from "../scripts/test-helpers.ts";
 
@@ -58,7 +59,7 @@ describe("VaultFactory zero-module deploy", () => {
     const epochController = await EpochController.deploy();
     await epochController.waitForDeployment();
 
-    const VaultFactory = await ethers.getContractFactory("VaultFactory");
+    const { VaultFactory } = await getLinkedVaultFactoryFactory();
     await expect(
       VaultFactory.deploy(
         await epochController.getAddress(),
@@ -69,6 +70,37 @@ describe("VaultFactory zero-module deploy", () => {
         ethers.ZeroAddress,
       ),
     ).to.be.revertedWithCustomError(VaultFactory, "InvalidGv3Modules");
+  });
+
+  it("fails createVaultForUniverse and registerExternalVault until GV3 modules are attached", async () => {
+    const [deployer, creator] = await ethers.getSigners();
+
+    const MockERC20 = await ethers.getContractFactory("MockERC20");
+    const token = await MockERC20.deploy("GV3 Test Token", "GV3T");
+    await token.waitForDeployment();
+
+    const { vaultFactory } = await deployCustodyVaultFactoryWithBeacon(deployer.address);
+    await wireFactoryFeeDefaults(vaultFactory, deployer.address);
+
+    const params = defaultVaultParams({ minDeposit: ethers.parseEther("1") });
+    const tokenAddress = await token.getAddress();
+
+    await expect(
+      vaultFactory.connect(creator).createVaultForUniverse(
+        tokenAddress,
+        params,
+        "Universe Vault",
+        "packages/npm-oracle",
+        "",
+        "monthly",
+      ),
+    ).to.be.revertedWithCustomError(vaultFactory, "Gv3ModulesNotAttached");
+
+    const probe = ethers.Wallet.createRandom().address;
+    await expect(vaultFactory.registerExternalVault(probe)).to.be.revertedWithCustomError(
+      vaultFactory,
+      "Gv3ModulesNotAttached",
+    );
   });
 
   it("fails integrated createVault until GV3 modules are attached", async () => {

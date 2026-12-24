@@ -1,9 +1,8 @@
 # Custody boundary
 
 **Branch:** `test`  
-**Current baseline:** `587c2fa`  
-**Strip commit:** `83fb5b03a1678f1b42fe179ac5940b434850294a`  
-**Baseline commit before this strip:** `a5ede1c3b09be96674c1be2a1eec63d7f6d86501`  
+**Factory:** deploy with zero GV3 modules; `attachGv3Modules` once for integrated paths.  
+**Bytecode:** `audit/DEPLOYMENT_SNAPSHOT.md` + `vault-bytecode-snapshot.test.ts`.  
 **Live network matching:** out of scope for this audit lock.
 
 ## What a custody vault guarantees with modules absent

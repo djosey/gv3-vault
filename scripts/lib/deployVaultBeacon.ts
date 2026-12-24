@@ -53,6 +53,24 @@ export async function deployCustodyVaultFactoryWithBeacon(
   );
 }
 
+export async function deployVaultFactoryRegistryOpsLibrary() {
+  const Lib = await ethers.getContractFactory("VaultFactoryRegistryOps");
+  const lib = await Lib.deploy();
+  await lib.waitForDeployment();
+  return lib;
+}
+
+export async function getLinkedVaultFactoryFactory() {
+  const lib = await deployVaultFactoryRegistryOpsLibrary();
+  const libAddress = await lib.getAddress();
+  const VaultFactory = await ethers.getContractFactory("VaultFactory", {
+    libraries: {
+      VaultFactoryRegistryOps: libAddress,
+    },
+  });
+  return { VaultFactory, vaultFactoryRegistryOps: lib, vaultFactoryRegistryOpsAddress: libAddress };
+}
+
 export async function deployVaultFactoryWithBeacon(
   epochControllerAddress: string,
   rewardsPoolAddress: string,
@@ -74,7 +92,7 @@ export async function deployVaultFactoryWithBeacon(
   await gv3Wiring.waitForDeployment();
   const gv3WiringAddress = await gv3Wiring.getAddress();
 
-  const VaultFactory = await ethers.getContractFactory("VaultFactory");
+  const { VaultFactory } = await getLinkedVaultFactoryFactory();
   const vaultFactory = await VaultFactory.deploy(
     epochControllerAddress,
     rewardsPoolAddress,
