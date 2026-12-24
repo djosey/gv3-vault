@@ -1,0 +1,21 @@
+{
+  "name": "gv3-vault",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Beacon ERC-4626 vault with custody-first factory deploy (MIT)",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile --config hardhat.config.mjs && node scripts/merge-vault-artifact-abi.mjs",
+    "test": "hardhat test --config hardhat.config.mjs test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-network-helpers": "^1.0.12",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "chai": "^4.5.0",
+    "hardhat": "^2.28.6"
+  }
+}
