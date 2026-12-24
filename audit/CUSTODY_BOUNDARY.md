@@ -37,6 +37,10 @@ GV3 `RewardsPool` and `EpochManager` keep calling streaming `onRewardsReceived`.
 - Vault owner `attachGv3Modules` binds controller and pool once on a custody vault.
 - Factory owner `attachGv3Modules` binds the home GV3 stack once on a factory deployed with zero module addresses. Integrated `createVault` and epoch registration stay unavailable until then.
 
+## Retiring a custody vs integrated vault
+
+Custody vaults retire with LP redeem + factory `removeVault` (no epoch deregister). Integrated and universe vaults require the full epoch/payout ordering in `docs/launch/VAULT_RETIRE_RUNBOOK.md` and, for a whole seam, `docs/launch/STACK_RETIRE_RUNBOOK.md`.
+
 ## Still outside the custody promise
 
 - Ranking, oracle, and risk payout

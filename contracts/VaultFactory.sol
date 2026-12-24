@@ -36,6 +36,7 @@ interface IUniverseRegistry {
 
 interface IVaultFactoryPeer {
     function registerExternalVault(address vaultAddress) external;
+    function deregisterExternalVault(address vaultAddress) external;
 }
 
 /**
@@ -721,6 +722,22 @@ contract VaultFactory is Ownable, IVaultFactory {
     }
 
     /**
+     * @notice Deregister a vault created on another stack from this stack's epoch controller.
+     * @dev Callable by governance or a peer factory authorized in UniverseRegistry (mirror of registerExternalVault).
+     */
+    function deregisterExternalVault(address vaultAddress) external {
+        _requireGv3Modules();
+        if (msg.sender != owner()) {
+            if (address(universeRegistry) == address(0) || !universeRegistry.authorizedFactories(msg.sender)) {
+                revert NotAuthorized();
+            }
+        }
+        if (epochController.isRegistered(vaultAddress)) {
+            epochController.deregisterVault(vaultAddress);
+        }
+    }
+
+    /**
      * @notice Bind a vault to a registry universe sleeve and register on that stack's epoch controller.
      * @dev Callable by governance or UniverseRegistry during migration batches.
      */
@@ -816,6 +833,19 @@ contract VaultFactory is Ownable, IVaultFactory {
         }
     }
 
+    function _deregisterVaultOnAllForeignStacks(address vaultAddress) internal {
+        IUniverseRegistry reg = universeRegistry;
+        if (address(reg) == address(0)) return;
+
+        uint256 n = reg.universeCount();
+        for (uint256 i = 0; i < n; i++) {
+            IUniverseRegistry.UniverseEntry memory entry = reg.getUniverse(i);
+            if (!entry.enabled) continue;
+            if (entry.vaultFactory == address(this)) continue;
+            IVaultFactoryPeer(entry.vaultFactory).deregisterExternalVault(vaultAddress);
+        }
+    }
+
     function _approveVault(address vaultAddress) internal {
         uint256 vaultId = _getVaultIdOrRevert(vaultAddress);
         if (vaultStatus[vaultAddress] != IVaultFactory.VaultStatus.Pending && vaultStatus[vaultAddress] != IVaultFactory.VaultStatus.Removed) {
@@ -857,6 +887,8 @@ contract VaultFactory is Ownable, IVaultFactory {
             _requireGv3Modules();
             epochController.deregisterVault(vaultAddress);
         }
+
+        _deregisterVaultOnAllForeignStacks(vaultAddress);
 
         // Update status
         vaultStatus[vaultAddress] = IVaultFactory.VaultStatus.Removed;
